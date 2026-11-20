@@ -4,3 +4,18 @@
 .demo-video{width:100%;max-height:520px;border-radius:12px;background:#080b0d;display:block}
 
 .demo-video{width:100%;max-height:520px;border-radius:12px;background:#080b0d;display:block}
+
+/* MBot project and four-project portfolio layout. */
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mbot-demos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
+.mbot-demos figure{margin:0;min-width:0}
+.mbot-demos figcaption{margin-top:12px;color:var(--muted);font-size:14px}
+.mbot-demos figcaption strong{color:var(--text)}
+.mbot-demos figcaption a{color:var(--lime);text-decoration:underline;text-underline-offset:3px}
+.mbot-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding-left:22px}
+.mbot-flow strong,.mbot-flow span{display:block}
+.mbot-flow strong{color:var(--text);margin-bottom:8px}
+.mbot-flow span{font-size:14px}
+.card code{overflow-wrap:anywhere}
+a:focus-visible,video:focus-visible{outline:2px solid var(--lime);outline-offset:5px}
+@media(max-width:800px){.grid,.mbot-demos,.mbot-flow{grid-template-columns:1fr}nav{height:auto;min-height:76px;flex-wrap:wrap;gap:16px;padding:18px 0}.navlinks{flex-wrap:wrap}}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Connecting a C++ A* planner and publish-subscribe runtime to an MBot Omni through a browser navigation interface and the MBot Bridge protocol.">
+  <title>MBot Omni · From path planning to a real robot</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body><div class="wrap">
+  <nav aria-label="Main navigation"><a class="brand" href="index.html">EECS<span>367</span> / PORTFOLIO</a><div class="navlinks"><a href="p1.html">P1</a><a href="p2.html">P2</a><a href="p3.html">P3</a><a class="active" aria-current="page" href="mbot.html">MBot</a></div></nav>
+  <header class="pagehead">
+    <div class="kicker">04 / Real robot navigation</div>
+    <h1>A map click.<br>A path. An MBot.</h1>
+    <p>I connected my A* path planner and publish-subscribe runtime to an MBot Omni, turning the earlier course projects into a browser-based navigation system for a physical robot.</p>
+    <div class="chips"><span class="chip">C++ / A*</span><span class="chip">Python</span><span class="chip">WebSocket / JSON</span><span class="chip">Publish–subscribe</span><span class="chip">Docker</span><span class="chip">MBot Omni</span></div>
+  </header>
+  <main class="content">
+    <section class="card wide">
+      <h2>What I built</h2>
+      <p>I brought together Project 1’s grid-based A* planner and Project 3’s robotics middleware, then built the adapter and interface that connect them to the MBot Bridge. The browser lets me choose a destination on the robot’s map, preview a route, explicitly send it, and follow the robot’s reported position.</p>
+      <p>My work covers the client-side navigation pipeline: network configuration, map decoding, obstacle clearance, planning requests, path validation, command publishing, live status, and a Docker launch workflow. The robot supplies its SLAM map and pose, and its onboard controller executes the waypoints.</p>
+    </section>
+    <section class="card wide" aria-labelledby="demos-title">
+      <div class="kicker">See it in action</div>
+      <h2 id="demos-title">From the interface to the robot</h2>
+      <div class="mbot-demos">
+        <figure>
+          <video class="demo-video" controls playsinline preload="metadata" aria-label="MBot navigation interface demonstration"><source src="videos/mbot_ui_demo.mp4" type="video/mp4">Your browser does not support embedded video. <a href="videos/mbot_ui_demo.mp4">Download the interface demo.</a></video>
+          <figcaption><strong>Navigation interface</strong><br>A recorded walkthrough of the MBot UI. <a href="videos/mbot_ui_demo.mp4">Open video ↗</a></figcaption>
+        </figure>
+        <figure>
+          <video class="demo-video" controls playsinline preload="metadata" aria-label="MBot interface to physical robot demonstration"><source src="videos/UI_to_Robot.mp4" type="video/mp4">Your browser does not support embedded video. <a href="videos/UI_to_Robot.mp4">Download the robot demo.</a></video>
+          <figcaption><strong>UI to robot</strong><br>The companion recording connecting the software workflow to the physical MBot. <a href="videos/UI_to_Robot.mp4">Open video ↗</a></figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Pick, preview, send</h2>
+      <ol>
+        <li><strong>Connect:</strong> enter the robot’s IP address or hostname and MBot Bridge port.</li>
+        <li><strong>Choose:</strong> click a free map location or enter goal coordinates and heading.</li>
+        <li><strong>Preview:</strong> inspect the planned path before commanding motion.</li>
+        <li><strong>Send:</strong> validate against a fresh map and pose, then publish the waypoints.</li>
+        <li><strong>Observe:</strong> follow SLAM position and distance to the goal as the onboard controller drives.</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>A map that explains itself</h2>
+      <p>The interface separates free, occupied, and unknown cells. Orange highlights otherwise free cells excluded by the robot’s clearance footprint, making it easier to understand why a route cannot pass through a narrow space.</p>
+      <p>Failed previews keep the map visible. Error messages distinguish a goal outside the map, an occupied or unknown cell, and a footprint overlapping an obstacle or boundary.</p>
+    </section>
+    <section class="card wide">
+      <h2>How the pieces talk</h2>
+      <ol class="mbot-flow">
+        <li><strong>Read the robot</strong><span>The Python WebSocket client requests <code>SLAM_MAP</code> and <code>SLAM_POSE</code> from MBot Bridge.</span></li>
+        <li><strong>Build the planning map</strong><span>Decode signed occupancy bytes, preserve map coordinates, and inflate obstacles, unknown space, and boundaries.</span></li>
+        <li><strong>Find a route</strong><span>Publish the map to P1 and call <code>/plan_path</code>. C++ A* searches four-connected grid cells.</span></li>
+        <li><strong>Command and observe</strong><span>Send validated waypoints as <code>CONTROLLER_PATH</code>; mirror map, path, and pose onto the local publish-subscribe bus.</span></li>
+      </ol>
+      <p>The local topics keep the system observable: <code>/map</code>, <code>/path</code>, <code>/mbot/pose</code>, and <code>/global_pose</code> expose navigation state to other subscribers. The client runs without a local ROS or LCM installation.</p>
+    </section>
+    <section class="card">
+      <h2>Making grid planning work on hardware</h2>
+      <p>A point on a map has no width; a robot does. I used the supplied Omni model’s bounds to set a 0.16 m default clearance, including a margin, and made that clearance visible and adjustable.</p>
+      <p>Localization also shifts slightly between preview and send. Instead of rejecting every grid-cell change, the adapter accepts position changes up to 5 cm only when it can validate a short, free connection to the previewed route. Larger changes require another preview.</p>
+    </section>
+    <section class="card">
+      <h2>Checks before motion</h2>
+      <p>Previews expire after 30 seconds. Sending fetches fresh map and pose data, checks map geometry, and validates path occupancy and adjacency. Stale reads and newly blocked routes prevent a send.</p>
+      <p>After sending, the backend polls pose every half second. Monitoring errors or a 120-second timeout trigger a best-effort zero-velocity command. The bridge does not acknowledge path execution or guarantee path cancellation; map checks happen before sending, rather than continuously replanning around moving obstacles.</p>
+    </section>
+    <section class="card wide">
+      <h2>Repeatable launch, testable integration</h2>
+      <p>I extended the FK Docker launcher to start the planner, middleware, and navigation frontend together. P1 and the FK runtime use separate internal ports, while the browser is served at <code>localhost:8080</code>.</p>
+      <pre class="code"><code>./launch_mbot_docker.bash</code></pre>
+      <p>The navigation regression suite uses a local mock WebSocket bridge with the actual C++ planner. It covers map decoding, clearance, stale data, changed obstacles, small localization shifts, path validation, and timeout behavior. Docker smoke checks exercise the launch lifecycle and HTTP navigation workflow.</p>
+      <p class="quote">The most interesting part was closing the gap between an algorithm that finds a path and an interface that makes that path understandable, validates it against fresh robot state, and delivers it to hardware.</p>
+    </section>
+  </main>
+  <footer class="footer"><a class="back" href="index.html">← Back to portfolio</a></footer>
+</div></body>
+</html>
