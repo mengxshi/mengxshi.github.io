@@ -19,3 +19,9 @@
 .card code{overflow-wrap:anywhere}
 a:focus-visible,video:focus-visible{outline:2px solid var(--lime);outline-offset:5px}
 @media(max-width:800px){.grid,.mbot-demos,.mbot-flow{grid-template-columns:1fr}nav{height:auto;min-height:76px;flex-wrap:wrap;gap:16px;padding:18px 0}.navlinks{flex-wrap:wrap}}
+
+/* RX200 project video: preserve the portrait recording on all screen sizes. */
+.arm-demo{margin:24px 0 0}
+.arm-demo .demo-video{max-height:680px;object-fit:contain}
+.arm-demo figcaption{margin-top:14px;color:var(--muted);font-size:14px}
+.arm-demo figcaption a{color:var(--lime);text-decoration:underline;text-underline-offset:3px}

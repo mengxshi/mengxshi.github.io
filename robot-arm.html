@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="A Trossen RX200 robot-arm interface connecting browser joint controls, ROS 2 rosbridge, and a live URDF model through custom publish-subscribe middleware.">
+  <title>RX200 Robot Arm · Live control and visualization</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body><div class="wrap">
+  <nav aria-label="Main navigation"><a class="brand" href="index.html">EECS<span>367</span> / PORTFOLIO</a><div class="navlinks"><a href="p1.html">P1</a><a href="p2.html">P2</a><a href="p3.html">P3</a><a href="mbot.html">MBot</a><a class="active" aria-current="page" href="robot-arm.html">Robot Arm</a></div></nav>
+  <header class="pagehead">
+    <div class="kicker">05 / Robot arm integration</div>
+    <h1>Five joints.<br>One connected system.</h1>
+    <p>I extended my robotics middleware with a Trossen RX200 interface: browser-based joint targets, measured feedback over rosbridge, and a live 3D model driven by the arm’s reported position.</p>
+    <div class="chips"><span class="chip">Trossen RX200</span><span class="chip">ROS 2 / rosbridge</span><span class="chip">Python / WebSocket</span><span class="chip">C++ / Forward kinematics</span><span class="chip">URDF</span><span class="chip">Docker</span></div>
+  </header>
+  <main class="content">
+    <section class="card wide">
+      <h2>What I built</h2>
+      <p>I added a persistent rosbridge client to connect my existing publish-subscribe implementation to an RX200 arm. The frontend accepts the server address, port, and ROS namespace, then displays the five arm joints with measured angles, driver-reported limits, and editable targets.</p>
+      <p>I also integrated the official RX200 robot description and meshes into the local forward-kinematics runtime. Connecting the arm automatically loads the model, and incoming joint feedback updates its pose. This brings command entry, robot state, and visualization into the same workflow.</p>
+    </section>
+    <section class="card wide" aria-labelledby="demo-title">
+      <div class="kicker">See it in action</div>
+      <h2 id="demo-title">Robot arm demo</h2>
+      <figure class="arm-demo">
+        <video class="demo-video" controls playsinline preload="metadata" poster="videos/robot-arm-poster.jpg" aria-label="Trossen RX200 robot arm demonstration">
+          <source src="videos/Robot_Arm.mp4" type="video/mp4">
+          Your browser does not support embedded video. <a href="videos/Robot_Arm.mp4">Open the robot arm demo.</a>
+        </video>
+        <figcaption>This demo shows how I sent desired joint coordinates from the interface to the physical robot arm. A separate webpage displays a live 3D model of the robot as it moves. <a href="videos/Robot_Arm.mp4">Open video ↗</a></figcaption>
+      </figure>
+    </section>
+    <section class="card">
+      <h2>From feedback to a joint target</h2>
+      <ol>
+        <li><strong>Connect:</strong> select RX200 rosbridge and enter the bridge address and namespace.</li>
+        <li><strong>Inspect:</strong> read measured positions and the joint limits supplied by the driver.</li>
+        <li><strong>Set:</strong> copy the measured pose, then edit the desired joint angles in radians.</li>
+        <li><strong>Send:</strong> validate the target and publish it in the driver’s required joint order.</li>
+        <li><strong>Observe:</strong> watch updated joint values and the live model as feedback arrives.</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>A model that follows measurements</h2>
+      <p>The bundled URDF preserves the official RX200 link dimensions, joint origins, axes, and limits. Its five arm joints are <code>waist</code>, <code>shoulder</code>, <code>elbow</code>, <code>wrist_angle</code>, and <code>wrist_rotate</code>.</p>
+      <p>The C++ runtime computes world transforms from measured joint states; the browser renders the meshes with their correct scale and visual origins. Dragging orbits the view, and scrolling zooms. Unreported gripper joints retain their default pose.</p>
+      <p class="credit">Robot description and meshes: Trossen Robotics / Interbotix, BSD-3-Clause. My contribution is the client, middleware integration, controls, and visualization.</p>
+    </section>
+    <section class="card wide">
+      <h2>From browser to USB-connected hardware</h2>
+      <ol class="mbot-flow">
+        <li><strong>Browser interface</strong><span>Collects joint targets and displays measured angles, limits, and connection status.</span></li>
+        <li><strong>Python client</strong><span>Keeps a WebSocket session open, validates targets, and matches service responses by request ID.</span></li>
+        <li><strong>ROS 2 bridge + driver</strong><span>Rosbridge exposes the Interbotix driver’s topics and services to the client.</span></li>
+        <li><strong>Physical RX200</strong><span>The driver communicates with the arm over USB and returns joint feedback through the same pipeline.</span></li>
+      </ol>
+      <p>The network address belongs to the computer running rosbridge. The arm itself connects to that computer by USB. Feedback is mirrored onto local topics so the FK runtime and other subscribers can observe it.</p>
+    </section>
+    <section class="card">
+      <h2>Getting the details right</h2>
+      <p>Joint arrays are not guaranteed to arrive in the same order. I map feedback by joint name and build outgoing targets using the arm group’s reported order, preventing a valid number from being sent to the wrong joint.</p>
+      <p>Before sending, the client checks for fresh feedback, finite values, position-control mode, and targets within driver-reported limits. Connection failures disable commands, and failed commands are not automatically replayed.</p>
+    </section>
+    <section class="card">
+      <h2>Clear control boundaries</h2>
+      <p>The interface offers a hold command that sends the latest measured pose as a position target. The driver keeps control of its motion profile. This extension controls the five arm joints; it does not add inverse kinematics, collision planning, or gripper commands.</p>
+      <p>Only one external session can be active at a time: RX200 rosbridge or MBot Bridge. Keeping command topics separate from feedback prevents incoming measurements from turning into unintended outgoing commands.</p>
+    </section>
+    <section class="card wide">
+      <h2>Testing the full connection</h2>
+      <p>I tested the client against a mock ROS 2 driver and the actual local FK runtime. The checks cover reordered joints, limits and operating modes, stale feedback, service failures, disconnects, and protocol switching. A kinematics regression verifies that changing measured waist rotation moves the model’s end-effector to the expected position without publishing a motion command.</p>
+      <p>Docker smoke checks cover the web interface, automatic model loading, and the shared launch workflow. The bundled description includes the upstream license and a pinned source revision so its geometry can be traced and regenerated.</p>
+      <p class="quote">This project connected the pieces I had built separately: middleware transports the state, kinematics explains the pose, and the interface makes both visible while providing an explicit way to command the arm.</p>
+    </section>
+  </main>
+  <footer class="footer"><a class="back" href="index.html">← Back to portfolio</a></footer>
+</div></body>
+</html>
