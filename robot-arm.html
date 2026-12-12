@@ -3,78 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="A Trossen RX200 robot-arm interface connecting browser joint controls, ROS 2 rosbridge, and a live URDF model through custom publish-subscribe middleware.">
-  <title>RX200 Robot Arm · Live control and visualization</title>
+  <meta name="description" content="Project 4: a C++ inverse-kinematics service with analytic Jacobians, iterative solvers, URDF robot models, and an interactive visualizer.">
+  <title>Project 4 · Inverse Kinematics</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body><div class="wrap">
-  <nav aria-label="Main navigation"><a class="brand" href="index.html">EECS<span>367</span> / PORTFOLIO</a><div class="navlinks"><a href="p1.html">P1</a><a href="p2.html">P2</a><a href="p3.html">P3</a><a href="mbot.html">MBot</a><a class="active" aria-current="page" href="robot-arm.html">Robot Arm</a></div></nav>
+  <nav aria-label="Main navigation"><a class="brand" href="index.html">EECS<span>367</span> / ROBOTICS PORTFOLIO</a><div class="navlinks"><a href="p1.html">P1</a><a href="p2.html">P2</a><a href="p3.html">P3</a><a class="active" aria-current="page" href="robot-arm.html">P4</a></div></nav>
   <header class="pagehead">
-    <div class="kicker">05 / Robot arm integration</div>
-    <h1>Five joints.<br>One connected system.</h1>
-    <p>I extended my robotics middleware with a Trossen RX200 interface: browser-based joint targets, measured feedback over rosbridge, and a live 3D model driven by the arm’s reported position.</p>
-    <div class="chips"><span class="chip">Trossen RX200</span><span class="chip">ROS 2 / rosbridge</span><span class="chip">Python / WebSocket</span><span class="chip">C++ / Forward kinematics</span><span class="chip">URDF</span><span class="chip">Docker</span></div>
+    <div class="kicker">Project 04 / Inverse kinematics</div>
+    <h1>Give the hand a target.<br>Compute the joints.</h1>
+    <p>I built a C++ inverse-kinematics runtime that turns a desired end-effector pose into a valid robot configuration using an analytic geometric Jacobian and iterative numerical solvers.</p>
+    <div class="chips"><span class="chip">C++20</span><span class="chip">URDF</span><span class="chip">Geometric Jacobian</span><span class="chip">Damped pseudoinverse</span><span class="chip">TCP / JSON services</span><span class="chip">JavaScript visualizer</span></div>
   </header>
   <main class="content">
     <section class="card wide">
       <h2>What I built</h2>
-      <p>I added a persistent rosbridge client to connect my existing publish-subscribe implementation to an RX200 arm. The frontend accepts the server address, port, and ROS namespace, then displays the five arm joints with measured angles, driver-reported limits, and editable targets.</p>
-      <p>I also integrated the official RX200 robot description and meshes into the local forward-kinematics runtime. Connecting the arm automatically loads the model, and incoming joint feedback updates its pose. This brings command entry, robot state, and visualization into the same workflow.</p>
+      <p>The runtime loads a versioned <code>robot_description</code>, parses the URDF once per version, and exposes services for the robot Jacobian, a single IK step, and a complete iterative solve. Each request supplies its own joint configuration and end-effector target, so solves remain stateless and reproducible.</p>
+      <p>I reused the middleware, parameter server, URDF parser, and transform math developed in earlier projects, then implemented the chain traversal, Jacobian construction, pose error, linear solver, convergence logic, and visualizer required for inverse kinematics.</p>
     </section>
-    <section class="card wide" aria-labelledby="demo-title">
-      <div class="kicker">See it in action</div>
-      <h2 id="demo-title">Robot arm demo</h2>
-      <figure class="arm-demo">
-        <video class="demo-video" controls playsinline preload="metadata" poster="videos/robot-arm-poster.jpg" aria-label="Trossen RX200 robot arm demonstration">
-          <source src="videos/Robot_Arm.mp4" type="video/mp4">
-          Your browser does not support embedded video. <a href="videos/Robot_Arm.mp4">Open the robot arm demo.</a>
-        </video>
-        <figcaption>This demo shows how I sent desired joint coordinates from the interface to the physical robot arm. A separate webpage displays a live 3D model of the robot as it moves. <a href="videos/Robot_Arm.mp4">Open video ↗</a></figcaption>
-      </figure>
+
+    <section class="card wide visualizer-card" aria-labelledby="visualizer-title">
+      <div class="visualizer-heading"><div><div class="kicker">Try it in the browser</div><h2 id="visualizer-title">Interactive IK visualizer</h2><p>Move the orange target and press <strong>Animate</strong> or <strong>Solve</strong>. You can orbit the view, inspect the Jacobian, adjust solver parameters, or import a URDF.</p></div><a class="button" href="visualizer/" target="_blank" rel="noopener">Open full screen ↗</a></div>
+      <iframe class="ik-frame" src="visualizer/" title="Interactive Project 4 inverse-kinematics visualizer" loading="lazy"></iframe>
+      <p class="credit">The submitted visualizer called the C++ services through a local Python TCP/HTTP bridge. This hosted version reproduces the position solver in browser-side JavaScript because GitHub Pages cannot run the C++ runtime or Python bridge. The interface, URDF model, Jacobian formulation, and solver controls follow my Project 4 implementation.</p>
+    </section>
+
+    <section class="card">
+      <h2>From URDF to Jacobian</h2>
+      <ol><li>Walk from the requested end effector back to the root, then reverse the chain.</li><li>Apply every fixed transform and joint motion with forward kinematics.</li><li>Express each joint axis in the root frame.</li><li>For a revolute joint, compute linear velocity as <code>axis × (tip − joint)</code> and angular velocity as the axis.</li><li>For a prismatic joint, use its translation axis as linear velocity.</li></ol>
     </section>
     <section class="card">
-      <h2>From feedback to a joint target</h2>
-      <ol>
-        <li><strong>Connect:</strong> select RX200 rosbridge and enter the bridge address and namespace.</li>
-        <li><strong>Inspect:</strong> read measured positions and the joint limits supplied by the driver.</li>
-        <li><strong>Set:</strong> copy the measured pose, then edit the desired joint angles in radians.</li>
-        <li><strong>Send:</strong> validate the target and publish it in the driver’s required joint order.</li>
-        <li><strong>Observe:</strong> watch updated joint values and the live model as feedback arrives.</li>
-      </ol>
-    </section>
-    <section class="card">
-      <h2>A model that follows measurements</h2>
-      <p>The bundled URDF preserves the official RX200 link dimensions, joint origins, axes, and limits. Its five arm joints are <code>waist</code>, <code>shoulder</code>, <code>elbow</code>, <code>wrist_angle</code>, and <code>wrist_rotate</code>.</p>
-      <p>The C++ runtime computes world transforms from measured joint states; the browser renders the meshes with their correct scale and visual origins. Dragging orbits the view, and scrolling zooms. Unreported gripper joints retain their default pose.</p>
-      <p class="credit">Robot description and meshes: Trossen Robotics / Interbotix, BSD-3-Clause. My contribution is the client, middleware integration, controls, and visualization.</p>
+      <h2>Two ways to take a step</h2>
+      <p><strong>Jacobian transpose</strong> multiplies the pose error by <code>Jᵀ</code>. It is compact and works well with a carefully chosen step length.</p>
+      <p><strong>Damped pseudoinverse</strong> computes <code>Jᵀ(JJᵀ + λ²I)⁻¹e</code>. Damping keeps the small linear system usable near singular configurations. I solve that 3×3 or 6×6 system with partial-pivot Gaussian elimination.</p>
     </section>
     <section class="card wide">
-      <h2>From browser to USB-connected hardware</h2>
-      <ol class="mbot-flow">
-        <li><strong>Browser interface</strong><span>Collects joint targets and displays measured angles, limits, and connection status.</span></li>
-        <li><strong>Python client</strong><span>Keeps a WebSocket session open, validates targets, and matches service responses by request ID.</span></li>
-        <li><strong>ROS 2 bridge + driver</strong><span>Rosbridge exposes the Interbotix driver’s topics and services to the client.</span></li>
-        <li><strong>Physical RX200</strong><span>The driver communicates with the arm over USB and returns joint feedback through the same pipeline.</span></li>
-      </ol>
-      <p>The network address belongs to the computer running rosbridge. The arm itself connects to that computer by USB. Feedback is mirrored onto local topics so the FK runtime and other subscribers can observe it.</p>
+      <h2>Position and full-pose targets</h2>
+      <p>The solver handles position-only targets or a full six-dimensional pose. For orientation, I compute the shortest rotation from the current end-effector frame to the target quaternion and express it as a rotation vector in the root frame. The full solver repeats steps until both requested tolerances pass or the iteration limit is reached.</p>
+      <pre class="code">target pose − current pose → 3D/6D error → Jacobian step → joint update → clamp limits → forward kinematics → convergence check</pre>
     </section>
     <section class="card">
-      <h2>Getting the details right</h2>
-      <p>Joint arrays are not guaranteed to arrive in the same order. I map feedback by joint name and build outgoing targets using the arm group’s reported order, preventing a valid number from being sent to the wrong joint.</p>
-      <p>Before sending, the client checks for fresh feedback, finite values, position-control mode, and targets within driver-reported limits. Connection failures disable commands, and failed commands are not automatically replayed.</p>
+      <h2>Honest behavior at the limits</h2>
+      <p>Revolute and prismatic joints are clamped after every full-solver step; continuous joints remain unlimited. A solve that reaches its iteration budget returns the final configuration, measured position and orientation errors, iteration count, and <code>converged: false</code> rather than hiding the failure.</p>
     </section>
     <section class="card">
-      <h2>Clear control boundaries</h2>
-      <p>The interface offers a hold command that sends the latest measured pose as a position target. The driver keeps control of its motion profile. This extension controls the five arm joints; it does not add inverse kinematics, collision planning, or gripper commands.</p>
-      <p>Only one external session can be active at a time: RX200 rosbridge or MBot Bridge. Keeping command topics separate from feedback prevents incoming measurements from turning into unintended outgoing commands.</p>
+      <h2>A service, not a one-off script</h2>
+      <p>The runtime exposes <code>/ik/robot_jacobian</code>, <code>/ik/solve_robot_step</code>, and <code>/ik/solve_robot</code> through the course TCP/JSON gateway. Invalid robot descriptions are isolated by version; loading a later valid description restores service without restarting the process.</p>
     </section>
+
+    <section class="card wide" aria-labelledby="hardware-title">
+      <div class="kicker">Physical robot evidence</div><h2 id="hardware-title">The kinematics stack on a Trossen RX200</h2>
+      <p>This recording demonstrates the related forward-kinematics path on physical hardware: I send desired joint coordinates to the RX200, receive measured joint feedback, and use that feedback to update a live 3D robot model on a separate webpage. Project 4 extends the same URDF and transform foundation in the opposite direction—from a desired tool pose back to joint values.</p>
+      <figure class="arm-demo"><video class="demo-video" controls playsinline preload="metadata" poster="videos/robot-arm-poster.jpg" aria-label="Forward kinematics and joint commands running on a Trossen RX200 arm"><source src="videos/Robot_Arm.mp4" type="video/mp4">Your browser does not support embedded video. <a href="videos/Robot_Arm.mp4">Open the robot arm demo.</a></video><figcaption>I send desired joint coordinates from the interface to the physical arm while a separate webpage displays its live 3D model. <a href="videos/Robot_Arm.mp4">Open video ↗</a></figcaption></figure>
+    </section>
+
     <section class="card wide">
-      <h2>Testing the full connection</h2>
-      <p>I tested the client against a mock ROS 2 driver and the actual local FK runtime. The checks cover reordered joints, limits and operating modes, stale feedback, service failures, disconnects, and protocol switching. A kinematics regression verifies that changing measured waist rotation moves the model’s end-effector to the expected position without publishing a motion command.</p>
-      <p>Docker smoke checks cover the web interface, automatic model loading, and the shared launch workflow. The bundled description includes the upstream license and a pinned source revision so its geometry can be traced and regenerated.</p>
-      <p class="quote">This project connected the pieces I had built separately: middleware transports the state, kinematics explains the pose, and the interface makes both visible while providing an explicit way to command the arm.</p>
+      <h2>How I tested it</h2>
+      <p>The 25-test suite covers exact Jacobian rows, rotated and non-unit axes, fixed joints and branches, partial configurations, malformed requests, URDF reloads, position and full-pose convergence, joint limits, singular systems, iteration limits, quaternion signs, and a 10-joint solve over 2,000 steps.</p>
+      <p>I also checked the analytic Jacobian against independent finite differences on a spatial nine-joint chain and used mutation tests that deliberately broke axis normalization, cross-product signs, damping, pivoting, limit handling, orientation error, and convergence behavior.</p>
+      <p class="quote">Project 4 joined the whole course stack: model a robot, compute its motion, expose the math as a service, and build an interface that makes convergence and failure visible.</p>
     </section>
   </main>
   <footer class="footer"><a class="back" href="index.html">← Back to portfolio</a></footer>
-</div></body>
-</html>
+</div></body></html>

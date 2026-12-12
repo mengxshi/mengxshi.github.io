@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Interactive browser demonstration of the Project 4 inverse-kinematics visualizer.">
+  <title>Project 4 · Interactive IK Lab</title>
+  <link rel="stylesheet" href="ik.css">
+</head>
+<body>
+<header><div><a href="../robot-arm.html">← Project 4</a><h1>Inverse kinematics lab</h1><span>Hosted position-IK demonstration · root-link coordinates</span></div><small class="ok">Runs entirely in your browser</small></header>
+<main>
+  <aside>
+    <h2>Robot</h2>
+    <button id="demo">Reset demo arm</button>
+    <label>Import URDF<input id="file" type="file" accept=".urdf,.xml"></label>
+    <label>End effector<select id="tip"></select></label>
+    <div class="buttons"><button id="reset">Reset joints</button><button id="fit">Fit view</button></div>
+    <h2>Joint positions</h2><div id="joints">Loading demo arm…</div>
+    <p class="note">This hosted version accepts URDF links and fixed, revolute, continuous, or prismatic joints. External mesh files are not loaded.</p>
+  </aside>
+  <section id="stage"><canvas id="view" aria-label="Interactive three-dimensional robot skeleton"></canvas><div class="caption"><strong id="name">Robot workspace</strong><p>Drag to orbit · Scroll to zoom</p></div><div class="legend">Mint: robot · Orange: target · RGB: axes<br>Line: current tip-to-target error</div></section>
+  <aside>
+    <h2>Target position</h2>
+    <div class="row"><label>X (m)<input id="x" type="number" step=".05" value="1.2"></label><label>Y (m)<input id="y" type="number" step=".05" value=".5"></label><label>Z (m)<input id="z" type="number" step=".05" value=".4"></label></div>
+    <button id="capture">Target current tip</button>
+    <h2>Solver</h2>
+    <label>Method<select id="method"><option value="pseudoinverse">Damped Jacobian pseudoinverse</option><option value="transpose">Jacobian transpose</option></select></label>
+    <div class="row"><label>Step length<input id="alpha" type="number" value=".2" min=".001" step=".05"></label><label>Damping λ<input id="damping" type="number" value=".1" min="0" step=".05"></label></div>
+    <div class="row"><label>Position tol (m)<input id="ptol" type="number" value=".001" min=".000001" step=".001"></label><label>Max iterations<input id="limit" type="number" value="1000" min="1" max="10000"></label></div>
+    <div class="buttons"><button id="step">One step</button><button id="animate">Animate</button><button id="solve" class="primary">Solve</button></div>
+    <h2>Measured position error</h2><output id="distance">—</output><p id="status" role="status" aria-live="polite">Loading demo arm…</p>
+    <details><summary>Jacobian</summary><button id="inspect">Refresh</button><div id="matrix"></div></details>
+    <div class="runtime-note"><strong>About this demo</strong><p>The course implementation runs these operations as C++ services and also solves full 6D pose targets. This hosted client reproduces its position solver in JavaScript so it can work on a static site.</p></div>
+  </aside>
+</main>
+<script src="ik.js"></script>
+</body></html>
