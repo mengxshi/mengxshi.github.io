@@ -1,14 +1,152 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Project 1: A-star grid planning, custom middleware, and deployment on an MBot Omni."><title>Project 1 · A* Navigation</title><link rel="stylesheet" href="styles.css"></head>
-<body><div class="wrap">
-<nav><a class="brand" href="index.html">EECS<span>367</span> / ROBOTICS PORTFOLIO</a><div class="navlinks"><a class="active" aria-current="page" href="p1.html">P1</a><a href="p2.html">P2</a><a href="p3.html">P3</a><a href="robot-arm.html">P4</a></div></nav>
-<header class="pagehead"><div class="kicker">Project 01 / planning</div><h1>A* Search</h1><p>A small ROS-like runtime carries maps and services while an A* planner finds an optimal 4-connected route through an occupancy grid.</p><div class="chips"><span class="chip">C++</span><span class="chip">A* / min-heap</span><span class="chip">TCP + JSON</span><span class="chip">OccupancyGrid</span></div></header>
-<main class="content">
-<section class="card"><h2>Overview</h2><p>The project implements publishers, subscribers, services, and an external rosbridge-style gateway without ROS. The planner converts world coordinates into cells and publishes a cell-center path on <code>/path</code>.</p><p class="quote">The interesting constraint: <code>/heap_sort</code> is a public service and a required dependency of planning.</p></section>
-<section class="card"><h2>Algorithm, in a loop</h2><ol><li>Validate the map; occupancy ≥ 50 is blocked.</li><li>Convert start and goal using origin and resolution.</li><li>Pop the lowest frontier entry, expand four neighbors, and update <code>f = g + h</code>.</li><li>Backtrack parents and return cell centers.</li></ol></section>
-<section class="card wide"><h2>Code map</h2><pre class="code">world pose → grid cell → min-heap frontier → four neighbors · origin + resolution · occupancy check · heap_sort → /plan_path → /path</pre><p>Key files include <code>p1/starter/cpp/src/astar.cpp</code>, the heap implementations, and <code>middleware.cpp</code>.</p></section>
-<section class="card wide visualizer-card"><div class="visualizer-heading"><div><div class="kicker">Try it in the browser</div><h2>A* path visualizer</h2><p>Choose a start and goal in the maze to inspect the optimal path and expanded cells, or import your own OccupancyGrid JSON.</p></div><a class="button" href="visualizer/p1/" target="_blank" rel="noopener">Open full screen ↗</a></div><iframe class="project-visualizer" src="visualizer/p1/" title="Interactive Project 1 A-star maze visualizer" loading="lazy"></iframe><p class="credit">Adapted from the visualizer in the Project 1 mutation workspace. Planning runs locally in the hosted page because GitHub Pages cannot execute the C++ service runtime.</p></section>
-<section class="card wide"><h2>Planner demo</h2><video class="demo-video" controls playsinline preload="metadata" aria-label="Project 1 A-star planner demonstration"><source src="videos/p1demo.mp4" type="video/mp4">Your browser does not support video playback.</video></section>
-<section class="card wide hardware-callout"><div class="kicker">Hardware proof / MBot Omni</div><h2>Project 1 navigation on a physical robot</h2><p>I extended the same A* planner into a complete navigation workflow: receive the MBot’s SLAM map and pose, choose a destination, preview and validate a route, then send waypoints to the robot.</p><video class="demo-video" controls playsinline preload="auto" aria-label="Project 1 navigation system running on an MBot Omni"><source src="videos/UI_to_Robot.mp4" type="video/mp4">Your browser does not support video playback.</video><p><a class="text-link" href="mbot.html">See the full MBot integration, safety checks, and system architecture ↗</a></p></section>
-</main><a class="back" href="index.html">← Back to portfolio</a>
-</div></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Project 1: A-star grid planning, custom middleware, and deployment on an MBot Omni."
+    />
+    <title>Project 1 · A* Navigation</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <!-- Shared project navigation -->
+      <nav>
+        <a class="brand" href="index.html"
+          >EECS<span>367</span> / ROBOTICS PORTFOLIO</a
+        >
+        <div class="navlinks">
+          <a class="active" aria-current="page" href="p1.html">P1</a
+          ><a href="p2.html">P2</a><a href="p3.html">P3</a
+          ><a href="robot-arm.html">P4</a>
+        </div>
+      </nav>
+      <!-- Project summary and technical stack -->
+      <header class="pagehead">
+        <div class="kicker">Project 01 / planning</div>
+        <h1>A* Search</h1>
+        <p>
+          A small ROS-like runtime carries maps and services while an A* planner
+          finds an optimal 4-connected route through an occupancy grid.
+        </p>
+        <div class="chips">
+          <span class="chip">C++</span><span class="chip">A* / min-heap</span
+          ><span class="chip">TCP + JSON</span
+          ><span class="chip">OccupancyGrid</span>
+        </div>
+      </header>
+      <main class="content">
+        <!-- Implementation overview -->
+        <section class="card">
+          <h2>Overview</h2>
+          <p>
+            The project implements publishers, subscribers, services, and an
+            external rosbridge-style gateway without ROS. The planner converts
+            world coordinates into cells and publishes a cell-center path on
+            <code>/path</code>.
+          </p>
+          <p class="quote">
+            The interesting constraint: <code>/heap_sort</code> is a public
+            service and a required dependency of planning.
+          </p>
+        </section>
+        <section class="card">
+          <h2>Algorithm, in a loop</h2>
+          <ol>
+            <li>Validate the map; occupancy ≥ 50 is blocked.</li>
+            <li>Convert start and goal using origin and resolution.</li>
+            <li>
+              Pop the lowest frontier entry, expand four neighbors, and update
+              <code>f = g + h</code>.
+            </li>
+            <li>Backtrack parents and return cell centers.</li>
+          </ol>
+        </section>
+        <section class="card wide">
+          <h2>Code map</h2>
+          <pre class="code">
+world pose → grid cell → min-heap frontier → four neighbors · origin + resolution · occupancy check · heap_sort → /plan_path → /path</pre
+          >
+          <p>
+            Key files include <code>p1/starter/cpp/src/astar.cpp</code>, the
+            heap implementations, and <code>middleware.cpp</code>.
+          </p>
+        </section>
+        <!-- Hosted A* maze visualizer -->
+        <section class="card wide visualizer-card">
+          <div class="visualizer-heading">
+            <div>
+              <div class="kicker">Try it in the browser</div>
+              <h2>A* path visualizer</h2>
+              <p>
+                Choose a start and goal in the maze to inspect the optimal path
+                and expanded cells, or import your own OccupancyGrid JSON.
+              </p>
+            </div>
+            <a
+              class="button"
+              href="visualizer/p1/"
+              target="_blank"
+              rel="noopener"
+              >Open full screen ↗</a
+            >
+          </div>
+          <iframe
+            class="project-visualizer"
+            src="visualizer/p1/"
+            title="Interactive Project 1 A-star maze visualizer"
+            loading="lazy"
+          ></iframe>
+          <p class="credit">
+            Adapted from the visualizer in the Project 1 mutation workspace.
+            Planning runs locally in the hosted page because GitHub Pages cannot
+            execute the C++ service runtime.
+          </p>
+        </section>
+        <!-- Recorded planner demonstration -->
+        <section class="card wide">
+          <h2>Planner demo</h2>
+          <video
+            class="demo-video"
+            controls
+            playsinline
+            preload="metadata"
+            aria-label="Project 1 A-star planner demonstration"
+          >
+            <source src="videos/p1demo.mp4" type="video/mp4" />
+            Your browser does not support video playback.
+          </video>
+        </section>
+        <!-- Physical MBot validation of the Project 1 planner -->
+        <section class="card wide hardware-callout">
+          <div class="kicker">Hardware proof / MBot Omni</div>
+          <h2>Project 1 navigation on a physical robot</h2>
+          <p>
+            I extended the same A* planner into a complete navigation workflow:
+            receive the MBot’s SLAM map and pose, choose a destination, preview
+            and validate a route, then send waypoints to the robot.
+          </p>
+          <video
+            class="demo-video"
+            controls
+            playsinline
+            preload="auto"
+            aria-label="Project 1 navigation system running on an MBot Omni"
+          >
+            <source src="videos/UI_to_Robot.mp4" type="video/mp4" />
+            Your browser does not support video playback.
+          </video>
+          <p>
+            <a class="text-link" href="mbot.html"
+              >See the full MBot integration, safety checks, and system
+              architecture ↗</a
+            >
+          </p>
+        </section>
+      </main>
+      <a class="back" href="index.html">← Back to portfolio</a>
+    </div>
+  </body>
+</html>

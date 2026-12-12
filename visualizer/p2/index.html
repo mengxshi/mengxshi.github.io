@@ -1,9 +1,496 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Project 2 · Pendularm Lab</title><style>
-:root{--bg:#0b1020;--panel:#111a2d;--line:#263653;--ink:#e9eefb;--muted:#91a0bd;--cyan:#63d8ff;--orange:#ff9d63;--green:#7bf0b0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,#172744 0,#0b1020 48%);color:var(--ink);font:14px Inter,system-ui,sans-serif}header{padding:20px 4vw 18px;display:flex;justify-content:space-between;align-items:end}header a{color:var(--cyan);text-decoration:none;font-size:12px}h1{font-size:28px;margin:3px 0 0;letter-spacing:-.04em}h1 span{color:var(--cyan)}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.16em;text-transform:uppercase}.status{color:var(--green)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px}main{display:grid;grid-template-columns:minmax(430px,1.5fr) minmax(300px,.8fr);gap:18px;max-width:1400px;margin:auto;padding:0 4vw 35px}.card{background:#111a2dcc;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 50px #0003}.visual{height:560px;position:relative;overflow:hidden}.visual h2{position:absolute;top:22px;left:25px;margin:0;font-size:15px}.visual small{position:absolute;top:45px;left:25px;color:var(--muted)}canvas{width:100%;height:100%;display:block}.side{display:grid;gap:18px;align-content:start}.card.pad{padding:22px}.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}h2{font-size:15px;margin:0}.pill{border:1px solid var(--line);padding:5px 9px;border-radius:20px;color:var(--muted);font-size:12px}label{display:block;color:var(--muted);font-size:12px;margin:13px 0 6px}input,select,button{width:100%;border:1px solid var(--line);border-radius:8px;background:#0c1425;color:var(--ink);padding:10px;font:inherit}button{cursor:pointer;background:#19314d;border-color:#2d5876}button:hover{border-color:var(--cyan)}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}.targets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#0c1425;border-radius:10px;padding:13px}.metric b{display:block;font-size:20px;margin-top:5px}.metric span{color:var(--muted);font-size:11px}.legend{display:flex;gap:15px;color:var(--muted);font-size:12px}.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.note{color:var(--muted);font-size:12px;line-height:1.5;margin:0}@media(max-width:850px){main{grid-template-columns:1fr}.visual{height:470px}header{display:block}.status{margin-top:8px}}</style></head>
-<body><header><div><a href="../../p2.html">← Project 2</a><div class="eyebrow">EECS 367 · PROJECT 2</div><h1>Pendularm <span>·</span> Arm Lab</h1></div><div class="status"><i class="dot"></i>Browser simulation running</div></header><main><section class="card visual"><h2>Live kinematic view</h2><small>Joint positions and target setpoint</small><canvas id="arm"></canvas></section><aside class="side"><section class="card pad"><div class="row"><h2>Simulation</h2><span class="pill" id="linksLabel">2 links</span></div><div class="metrics"><div class="metric"><span>TIME</span><b id="time">0.00 s</b></div><div class="metric"><span>INTEGRATOR</span><b id="integrator">euler</b></div><div class="metric"><span>JOINT 1</span><b id="q1">0.0°</b></div><div class="metric"><span>JOINT 2</span><b id="q2">0.0°</b></div></div><div class="legend" style="margin-top:18px"><span><i style="background:var(--cyan)"></i>actual</span><span><i style="background:var(--orange)"></i>target</span></div></section><section class="card pad"><div class="row"><h2>Controller</h2><span class="pill" id="pidState">disabled</span></div><div class="buttons"><button id="pause">Pause</button><button id="enable">Enable PID</button></div><label>Target positions (degrees)</label><div class="targets"><input id="t1" type="number" value="35" aria-label="Joint 1 target"><input id="t2" type="number" value="-55" aria-label="Joint 2 target"><input id="t3" type="number" value="20" aria-label="Joint 3 target" hidden></div><button id="send" style="margin-top:10px">Send setpoint</button></section><section class="card pad"><div class="row"><h2>Numerical method</h2></div><label>Arm links<select id="links"><option value="2">2 links</option><option value="3">3 links</option></select></label><label>Integrator<select id="method"><option>euler</option><option>midpoint</option><option>verlet</option><option>rk4</option></select></label><label>Timestep (seconds)<input id="dt" type="number" value="0.01" step="0.001" min="0.001" max="0.05"></label><button id="apply" style="margin-top:12px">Apply settings</button></section><section class="card pad"><p class="note">This interface comes from the Project 2 mutation workspace. The hosted version uses a browser-side arm and PID simulation so the controls work without the original C++ runtime and WebSocket server.</p></section></aside></main>
-<script>'use strict';const $=id=>document.getElementById(id);let links=2,q=[0,0],v=[0,0],integral=[0,0],target=[35,-55].map(x=>x*Math.PI/180),paused=false,enabled=false,t=0,method='euler',dt=.01,last=performance.now(),accum=0;
-function derivative(state){const n=links,out=Array(2*n).fill(0);for(let i=0;i<n;i++){const qi=state[i],vi=state[n+i],error=target[i]-qi,torque=enabled?13*error+1.8*(-vi)+.7*integral[i]:0;out[i]=vi;out[n+i]=torque-1.15*Math.sin(qi)-.22*vi;}return out;}
-function add(a,b,s=1){return a.map((x,i)=>x+s*b[i]);}function step(){const state=[...q,...v],d=dt;let next;if(method==='euler')next=add(state,derivative(state),d);else if(method==='midpoint'){const k1=derivative(state);next=add(state,derivative(add(state,k1,d/2)),d);}else if(method==='rk4'){const k1=derivative(state),k2=derivative(add(state,k1,d/2)),k3=derivative(add(state,k2,d/2)),k4=derivative(add(state,k3,d));next=state.map((x,i)=>x+d*(k1[i]+2*k2[i]+2*k3[i]+k4[i])/6);}else{const a=derivative(state).slice(links),qnext=q.map((x,i)=>x+v[i]*d+.5*a[i]*d*d),probe=[...qnext,...v],anext=derivative(probe).slice(links);next=[...qnext,...v.map((x,i)=>x+.5*(a[i]+anext[i])*d)];}q=next.slice(0,links);v=next.slice(links);if(enabled)for(let i=0;i<links;i++)integral[i]=Math.max(-1.5,Math.min(1.5,integral[i]+(target[i]-q[i])*d));t+=d;}
-function draw(){const c=$('arm'),x=c.getContext('2d'),d=devicePixelRatio,r=c.getBoundingClientRect();if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);}x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,r.width,r.height);const cx=r.width/2,cy=r.height*.58,s=Math.min(r.width,r.height)*.25;x.strokeStyle='#263653';x.lineWidth=1;for(let radius=.3;radius<2.2;radius+=.25){x.beginPath();x.arc(cx,cy,s*radius,0,Math.PI*2);x.stroke();}function arm(vals,color,w){let px=cx,py=cy,a=-Math.PI/2;x.strokeStyle=color;x.lineWidth=w;x.lineCap='round';for(let i=0;i<vals.length;i++){a+=vals[i];const n=s*(i?.82:1),nx=px+Math.cos(a)*n,ny=py+Math.sin(a)*n;x.beginPath();x.moveTo(px,py);x.lineTo(nx,ny);x.stroke();x.fillStyle=color;x.beginPath();x.arc(px,py,8,0,7);x.fill();px=nx;py=ny;}x.fillStyle='#e9eefb';x.beginPath();x.arc(px,py,6,0,7);x.fill();}arm(target,'#ff9d63',3);arm(q,'#63d8ff',10);}
-function metrics(){$('time').textContent=t.toFixed(2)+' s';$('integrator').textContent=method;for(let i=0;i<2;i++)$('q'+(i+1)).textContent=(q[i]*180/Math.PI).toFixed(1)+'°';draw();}
-function frame(now){accum+=Math.min(.05,(now-last)/1000);last=now;if(!paused)while(accum>=dt){step();accum-=dt;}metrics();requestAnimationFrame(frame);} $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';};$('enable').onclick=()=>{enabled=!enabled;if(!enabled)integral.fill(0);$('enable').textContent=enabled?'Disable PID':'Enable PID';$('pidState').textContent=enabled?'enabled':'disabled';};$('send').onclick=()=>{target=[+$('t1').value,+$('t2').value,+$('t3').value].slice(0,links).map(x=>x*Math.PI/180);};$('links').onchange=()=>{links=+$('links').value;q=Array(links).fill(0);v=Array(links).fill(0);integral=Array(links).fill(0);target=[+$('t1').value,+$('t2').value,+$('t3').value].slice(0,links).map(x=>x*Math.PI/180);$('t3').hidden=links===2;$('linksLabel').textContent=links+' links';};$('apply').onclick=()=>{const next=+$('dt').value;if(!Number.isFinite(next)||next<.001||next>.05)return;dt=next;method=$('method').value;$('integrator').textContent=method;};addEventListener('resize',draw);requestAnimationFrame(frame);</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Project 2 · Pendularm Lab</title>
+    <!-- Self-contained styles allow this visualizer to run inside an iframe. -->
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #111a2d;
+        --line: #263653;
+        --ink: #e9eefb;
+        --muted: #91a0bd;
+        --cyan: #63d8ff;
+        --orange: #ff9d63;
+        --green: #7bf0b0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(circle at 20% 0, #172744 0, #0b1020 48%);
+        color: var(--ink);
+        font:
+          14px Inter,
+          system-ui,
+          sans-serif;
+      }
+      header {
+        padding: 20px 4vw 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+      }
+      header a {
+        color: var(--cyan);
+        text-decoration: none;
+        font-size: 12px;
+      }
+      h1 {
+        font-size: 28px;
+        margin: 3px 0 0;
+        letter-spacing: -0.04em;
+      }
+      h1 span {
+        color: var(--cyan);
+      }
+      .eyebrow {
+        color: var(--cyan);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .status {
+        color: var(--green);
+      }
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--green);
+        margin-right: 7px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(430px, 1.5fr) minmax(300px, 0.8fr);
+        gap: 18px;
+        max-width: 1400px;
+        margin: auto;
+        padding: 0 4vw 35px;
+      }
+      .card {
+        background: #111a2dcc;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: 0 16px 50px #0003;
+      }
+      .visual {
+        height: 560px;
+        position: relative;
+        overflow: hidden;
+      }
+      .visual h2 {
+        position: absolute;
+        top: 22px;
+        left: 25px;
+        margin: 0;
+        font-size: 15px;
+      }
+      .visual small {
+        position: absolute;
+        top: 45px;
+        left: 25px;
+        color: var(--muted);
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .side {
+        display: grid;
+        gap: 18px;
+        align-content: start;
+      }
+      .card.pad {
+        padding: 22px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0;
+      }
+      .pill {
+        border: 1px solid var(--line);
+        padding: 5px 9px;
+        border-radius: 20px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin: 13px 0 6px;
+      }
+      input,
+      select,
+      button {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #0c1425;
+        color: var(--ink);
+        padding: 10px;
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        background: #19314d;
+        border-color: #2d5876;
+      }
+      button:hover {
+        border-color: var(--cyan);
+      }
+      .buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+      }
+      .targets {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 9px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .metric {
+        background: #0c1425;
+        border-radius: 10px;
+        padding: 13px;
+      }
+      .metric b {
+        display: block;
+        font-size: 20px;
+        margin-top: 5px;
+      }
+      .metric span {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .legend {
+        display: flex;
+        gap: 15px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 5px;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+        margin: 0;
+      }
+      @media (max-width: 850px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        .visual {
+          height: 470px;
+        }
+        header {
+          display: block;
+        }
+        .status {
+          margin-top: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Mutation-workspace interface adapted for static hosting -->
+    <header>
+      <div>
+        <a href="../../p2.html">← Project 2</a>
+        <div class="eyebrow">EECS 367 · PROJECT 2</div>
+        <h1>Pendularm <span>·</span> Arm Lab</h1>
+      </div>
+      <div class="status"><i class="dot"></i>Browser simulation running</div>
+    </header>
+    <main>
+      <section class="card visual">
+        <h2>Live kinematic view</h2>
+        <small>Joint positions and target setpoint</small
+        ><canvas id="arm"></canvas>
+      </section>
+      <aside class="side">
+        <section class="card pad">
+          <div class="row">
+            <h2>Simulation</h2>
+            <span class="pill" id="linksLabel">2 links</span>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span>TIME</span><b id="time">0.00 s</b></div>
+            <div class="metric">
+              <span>INTEGRATOR</span><b id="integrator">euler</b>
+            </div>
+            <div class="metric"><span>JOINT 1</span><b id="q1">0.0°</b></div>
+            <div class="metric"><span>JOINT 2</span><b id="q2">0.0°</b></div>
+          </div>
+          <div class="legend" style="margin-top: 18px">
+            <span><i style="background: var(--cyan)"></i>actual</span
+            ><span><i style="background: var(--orange)"></i>target</span>
+          </div>
+        </section>
+        <section class="card pad">
+          <div class="row">
+            <h2>Controller</h2>
+            <span class="pill" id="pidState">disabled</span>
+          </div>
+          <div class="buttons">
+            <button id="pause">Pause</button
+            ><button id="enable">Enable PID</button>
+          </div>
+          <label>Target positions (degrees)</label>
+          <div class="targets">
+            <input
+              id="t1"
+              type="number"
+              value="35"
+              aria-label="Joint 1 target"
+            /><input
+              id="t2"
+              type="number"
+              value="-55"
+              aria-label="Joint 2 target"
+            /><input
+              id="t3"
+              type="number"
+              value="20"
+              aria-label="Joint 3 target"
+              hidden
+            />
+          </div>
+          <button id="send" style="margin-top: 10px">Send setpoint</button>
+        </section>
+        <section class="card pad">
+          <div class="row"><h2>Numerical method</h2></div>
+          <label
+            >Arm links<select id="links">
+              <option value="2">2 links</option>
+              <option value="3">3 links</option>
+            </select></label
+          ><label
+            >Integrator<select id="method">
+              <option>euler</option>
+              <option>midpoint</option>
+              <option>verlet</option>
+              <option>rk4</option>
+            </select></label
+          ><label
+            >Timestep (seconds)<input
+              id="dt"
+              type="number"
+              value="0.01"
+              step="0.001"
+              min="0.001"
+              max="0.05" /></label
+          ><button id="apply" style="margin-top: 12px">Apply settings</button>
+        </section>
+        <section class="card pad">
+          <p class="note">
+            This interface comes from the Project 2 mutation workspace. The
+            hosted version uses a browser-side arm and PID simulation so the
+            controls work without the original C++ runtime and WebSocket server.
+          </p>
+        </section>
+      </aside>
+    </main>
+    <!-- Browser-local arm dynamics, PID control, and integration loop -->
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      let links = 2,
+        q = [0, 0],
+        v = [0, 0],
+        integral = [0, 0],
+        target = [35, -55].map((x) => (x * Math.PI) / 180),
+        paused = false,
+        enabled = false,
+        t = 0,
+        method = "euler",
+        dt = 0.01,
+        last = performance.now(),
+        accum = 0;
+      function derivative(state) {
+        const n = links,
+          out = Array(2 * n).fill(0);
+        for (let i = 0; i < n; i++) {
+          const qi = state[i],
+            vi = state[n + i],
+            error = target[i] - qi,
+            torque = enabled ? 13 * error + 1.8 * -vi + 0.7 * integral[i] : 0;
+          out[i] = vi;
+          out[n + i] = torque - 1.15 * Math.sin(qi) - 0.22 * vi;
+        }
+        return out;
+      }
+      function add(a, b, s = 1) {
+        return a.map((x, i) => x + s * b[i]);
+      }
+      function step() {
+        const state = [...q, ...v],
+          d = dt;
+        let next;
+        if (method === "euler") next = add(state, derivative(state), d);
+        else if (method === "midpoint") {
+          const k1 = derivative(state);
+          next = add(state, derivative(add(state, k1, d / 2)), d);
+        } else if (method === "rk4") {
+          const k1 = derivative(state),
+            k2 = derivative(add(state, k1, d / 2)),
+            k3 = derivative(add(state, k2, d / 2)),
+            k4 = derivative(add(state, k3, d));
+          next = state.map(
+            (x, i) => x + (d * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])) / 6,
+          );
+        } else {
+          const a = derivative(state).slice(links),
+            qnext = q.map((x, i) => x + v[i] * d + 0.5 * a[i] * d * d),
+            probe = [...qnext, ...v],
+            anext = derivative(probe).slice(links);
+          next = [
+            ...qnext,
+            ...v.map((x, i) => x + 0.5 * (a[i] + anext[i]) * d),
+          ];
+        }
+        q = next.slice(0, links);
+        v = next.slice(links);
+        if (enabled)
+          for (let i = 0; i < links; i++)
+            integral[i] = Math.max(
+              -1.5,
+              Math.min(1.5, integral[i] + (target[i] - q[i]) * d),
+            );
+        t += d;
+      }
+      function draw() {
+        const c = $("arm"),
+          x = c.getContext("2d"),
+          d = devicePixelRatio,
+          r = c.getBoundingClientRect();
+        if (
+          c.width !== Math.round(r.width * d) ||
+          c.height !== Math.round(r.height * d)
+        ) {
+          c.width = Math.round(r.width * d);
+          c.height = Math.round(r.height * d);
+        }
+        x.setTransform(d, 0, 0, d, 0, 0);
+        x.clearRect(0, 0, r.width, r.height);
+        const cx = r.width / 2,
+          cy = r.height * 0.58,
+          s = Math.min(r.width, r.height) * 0.25;
+        x.strokeStyle = "#263653";
+        x.lineWidth = 1;
+        for (let radius = 0.3; radius < 2.2; radius += 0.25) {
+          x.beginPath();
+          x.arc(cx, cy, s * radius, 0, Math.PI * 2);
+          x.stroke();
+        }
+        function arm(vals, color, w) {
+          let px = cx,
+            py = cy,
+            a = -Math.PI / 2;
+          x.strokeStyle = color;
+          x.lineWidth = w;
+          x.lineCap = "round";
+          for (let i = 0; i < vals.length; i++) {
+            a += vals[i];
+            const n = s * (i ? 0.82 : 1),
+              nx = px + Math.cos(a) * n,
+              ny = py + Math.sin(a) * n;
+            x.beginPath();
+            x.moveTo(px, py);
+            x.lineTo(nx, ny);
+            x.stroke();
+            x.fillStyle = color;
+            x.beginPath();
+            x.arc(px, py, 8, 0, 7);
+            x.fill();
+            px = nx;
+            py = ny;
+          }
+          x.fillStyle = "#e9eefb";
+          x.beginPath();
+          x.arc(px, py, 6, 0, 7);
+          x.fill();
+        }
+        arm(target, "#ff9d63", 3);
+        arm(q, "#63d8ff", 10);
+      }
+      function metrics() {
+        $("time").textContent = t.toFixed(2) + " s";
+        $("integrator").textContent = method;
+        for (let i = 0; i < 2; i++)
+          $("q" + (i + 1)).textContent =
+            ((q[i] * 180) / Math.PI).toFixed(1) + "°";
+        draw();
+      }
+      function frame(now) {
+        accum += Math.min(0.05, (now - last) / 1000);
+        last = now;
+        if (!paused)
+          while (accum >= dt) {
+            step();
+            accum -= dt;
+          }
+        metrics();
+        requestAnimationFrame(frame);
+      }
+      $("pause").onclick = () => {
+        paused = !paused;
+        $("pause").textContent = paused ? "Resume" : "Pause";
+      };
+      $("enable").onclick = () => {
+        enabled = !enabled;
+        if (!enabled) integral.fill(0);
+        $("enable").textContent = enabled ? "Disable PID" : "Enable PID";
+        $("pidState").textContent = enabled ? "enabled" : "disabled";
+      };
+      $("send").onclick = () => {
+        target = [+$("t1").value, +$("t2").value, +$("t3").value]
+          .slice(0, links)
+          .map((x) => (x * Math.PI) / 180);
+      };
+      $("links").onchange = () => {
+        links = +$("links").value;
+        q = Array(links).fill(0);
+        v = Array(links).fill(0);
+        integral = Array(links).fill(0);
+        target = [+$("t1").value, +$("t2").value, +$("t3").value]
+          .slice(0, links)
+          .map((x) => (x * Math.PI) / 180);
+        $("t3").hidden = links === 2;
+        $("linksLabel").textContent = links + " links";
+      };
+      $("apply").onclick = () => {
+        const next = +$("dt").value;
+        if (!Number.isFinite(next) || next < 0.001 || next > 0.05) return;
+        dt = next;
+        method = $("method").value;
+        $("integrator").textContent = method;
+      };
+      addEventListener("resize", draw);
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>

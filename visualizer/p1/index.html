@@ -1,10 +1,441 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Project 1 · A* Path Visualizer</title>
-<style>:root{color-scheme:dark;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:#10151d;color:#e8edf5}main{max-width:1100px;margin:0 auto;padding:28px}header{display:flex;justify-content:space-between;gap:16px;align-items:end;margin-bottom:20px}header a{color:#4e9cff;text-decoration:none;font-size:12px}h1{margin:5px 0 0;font-size:1.7rem}p{color:#9ba8ba;margin:6px 0 0}.hosted{color:#34b6a2;font-size:12px}.layout{display:grid;grid-template-columns:260px 1fr;gap:20px}aside,.board{background:#19212c;border:1px solid #2b3747;border-radius:12px;padding:16px}label{display:block;color:#aeb9c9;font-size:.9rem;margin:14px 0 6px}input,button{width:100%;border:1px solid #3b4a5e;border-radius:7px;padding:9px 10px;background:#111821;color:inherit}button{margin-top:14px;cursor:pointer;background:#2878d0;border-color:#4295ee;font-weight:600}button.secondary{background:#253243;border-color:#415269}#status{min-height:58px;margin-top:15px;color:#aeb9c9;font-size:.9rem}canvas{display:block;width:100%;max-height:70vh;object-fit:contain;background:#0c1118;border-radius:8px;image-rendering:pixelated}.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;color:#aeb9c9;font-size:.82rem}.key{display:flex;align-items:center;gap:5px}.swatch{width:13px;height:13px;border-radius:3px}.note{font-size:12px;line-height:1.5;border-top:1px solid #2b3747;padding-top:13px;margin-top:16px}@media(max-width:700px){main{padding:16px}.layout{grid-template-columns:1fr}header{display:block}.hosted{display:block;margin-top:8px}}</style></head>
-<body><main><header><div><a href="../../p1.html">← Project 1</a><h1>A* Path Visualizer</h1><p>Click cells to choose a start and goal, then inspect the route.</p></div><span class="hosted">Runs entirely in your browser</span></header><section class="layout"><aside><label for="mapFile">Map JSON</label><input id="mapFile" type="file" accept=".json,application/json"><button id="loadSample" class="secondary">Load challenge maze</button><button id="clear">Clear route</button><div id="status">Loading the challenge maze…</div><p class="note">This interface comes from the Project 1 mutation workspace. The hosted version runs the same four-connected occupancy-grid planning behavior locally because GitHub Pages cannot start the C++ service runtime.</p></aside><div class="board"><canvas id="canvas" width="700" height="500" aria-label="Interactive A-star occupancy grid"></canvas><div class="legend"><span class="key"><i class="swatch" style="background:#f05b63"></i>Obstacle</span><span class="key"><i class="swatch" style="background:#34b6a2"></i>Explored</span><span class="key"><i class="swatch" style="background:#f5c451"></i>Path</span><span class="key"><i class="swatch" style="background:#4e9cff"></i>Start</span><span class="key"><i class="swatch" style="background:#c77dff"></i>Goal</span></div></div></section></main>
-<script>'use strict';const canvas=document.querySelector('#canvas'),ctx=canvas.getContext('2d'),status=document.querySelector('#status');let map,start=null,goal=null,explored=[],path=[];const colors={free:'#dce5ef',obstacle:'#f05b63',grid:'#b4c1cf',explored:'#34b6a2',path:'#f5c451',start:'#4e9cff',goal:'#c77dff'};const sample={info:{width:12,height:8,resolution:1,origin:{position:{x:0,y:0,z:0}}},data:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0,0,0,0,0,0,0,100,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]};
-const maze={"header":{"frame_id":"map"},"info":{"resolution":0.5,"width":16,"height":12,"origin":{"position":{"x":-4.0,"y":-3.0,"z":0.0},"orientation":{"x":0.0,"y":0.0,"z":0.0,"w":1.0}}},"data":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,100,100,0,100,100,100,100,100,100,100,0,0,0,0,0,0,0,100,0,0,0,0,0,0,0,100,0,100,100,0,0,100,0,100,100,100,100,100,0,100,0,100,0,0,0,0,0,100,0,0,0,0,0,100,0,100,0,100,100,100,100,0,0,100,100,100,100,100,0,100,0,0,0,0,0,0,100,0,0,0,0,0,0,100,0,100,100,100,100,100,100,0,100,0,0,100,100,100,0,100,0,0,0,0,0,0,100,0,100,0,0,0,0,100,0,100,100,100,100,100,100,0,100,0,100,0,0,100,0,100,0,0,0,0,0,0,100,0,0,0,100,0,0,100,0,100,100,100,100,100,100,0,100,100,100,100,100,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]};
-function readMap(value){if(!value?.info||!Array.isArray(value.data))throw Error('Expected an OccupancyGrid-like JSON map.');const{width,height}=value.info;if(!Number.isInteger(width)||!Number.isInteger(height)||value.data.length!==width*height)throw Error('Map dimensions do not match data.');map=value;start=goal=null;explored=[];path=[];draw();status.textContent=`${width} × ${height} map loaded. Click a free cell for the start.`;}
-function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);if(!map)return;const w=map.info.width,h=map.info.height,size=Math.min(canvas.width/w,canvas.height/h),ox=(canvas.width-w*size)/2,oy=(canvas.height-h*size)/2;ctx.fillStyle=colors.free;ctx.fillRect(ox,oy,w*size,h*size);const cell=(x,y,color)=>{ctx.fillStyle=color;ctx.fillRect(ox+x*size+1,oy+(h-1-y)*size+1,Math.max(0,size-2),Math.max(0,size-2));};map.data.forEach((v,i)=>{if(!(v>=0&&v<50))cell(i%w,Math.floor(i/w),colors.obstacle);});explored.forEach(i=>cell(i%w,Math.floor(i/w),colors.explored));path.forEach(i=>cell(i%w,Math.floor(i/w),colors.path));if(start)cell(start.x,start.y,colors.start);if(goal)cell(goal.x,goal.y,colors.goal);ctx.strokeStyle=colors.grid;ctx.lineWidth=1;for(let x=0;x<=w;x++){ctx.beginPath();ctx.moveTo(ox+x*size,oy);ctx.lineTo(ox+x*size,oy+h*size);ctx.stroke();}for(let y=0;y<=h;y++){ctx.beginPath();ctx.moveTo(ox,oy+y*size);ctx.lineTo(ox+w*size,oy+y*size);ctx.stroke();}}
-function free(x,y){return map&&x>=0&&y>=0&&x<map.info.width&&y<map.info.height&&map.data[y*map.info.width+x]>=0&&map.data[y*map.info.width+x]<50;}
-function plan(){if(!start||!goal)return;const w=map.info.width,id=p=>p.y*w+p.x,key=id(start),finish=id(goal),open=[{...start,g:0}],gScore=new Map([[key,0]]),prev=new Map([[key,null]]),closed=new Set;explored=[];while(open.length){open.sort((a,b)=>(a.g+Math.abs(a.x-goal.x)+Math.abs(a.y-goal.y))-(b.g+Math.abs(b.x-goal.x)+Math.abs(b.y-goal.y)));const p=open.shift(),pi=id(p);if(closed.has(pi))continue;closed.add(pi);explored.push(pi);if(pi===finish)break;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n={x:p.x+dx,y:p.y+dy},ni=id(n),next=p.g+1;if(free(n.x,n.y)&&next<(gScore.get(ni)??Infinity)){gScore.set(ni,next);prev.set(ni,pi);open.push({...n,g:next});}}}path=[];let at=finish;if(!prev.has(at)){status.textContent='No path exists between those cells.';draw();return;}while(at!==null){path.unshift(at);at=prev.get(at);}status.textContent=`Optimal path: ${path.length-1} moves; ${explored.length} cells expanded.`;draw();}
-canvas.addEventListener('click',e=>{if(!map)return;const r=canvas.getBoundingClientRect(),w=map.info.width,h=map.info.height,size=Math.min(canvas.width/w,canvas.height/h),ox=(canvas.width-w*size)/2,oy=(canvas.height-h*size)/2,x=Math.floor(((e.clientX-r.left)*(canvas.width/r.width)-ox)/size),y=h-1-Math.floor(((e.clientY-r.top)*(canvas.height/r.height)-oy)/size),p={x,y};if(!free(x,y))return;if(!start||goal){start=p;goal=null;path=[];explored=[];status.textContent='Start selected. Click another free cell for the goal.';}else{goal=p;plan();}draw();});function loadMaze(){readMap(maze);}document.querySelector('#mapFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f)try{readMap(JSON.parse(await f.text()));}catch(error){status.textContent=error.message;}});document.querySelector('#loadSample').onclick=loadMaze;document.querySelector('#clear').onclick=()=>{start=goal=null;explored=[];path=[];status.textContent='Route cleared. Click a free cell for the start.';draw();};loadMaze();</script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Project 1 · A* Path Visualizer</title>
+    <!-- Self-contained styles allow this visualizer to run inside an iframe. -->
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #10151d;
+        color: #e8edf5;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 28px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: end;
+        margin-bottom: 20px;
+      }
+      header a {
+        color: #4e9cff;
+        text-decoration: none;
+        font-size: 12px;
+      }
+      h1 {
+        margin: 5px 0 0;
+        font-size: 1.7rem;
+      }
+      p {
+        color: #9ba8ba;
+        margin: 6px 0 0;
+      }
+      .hosted {
+        color: #34b6a2;
+        font-size: 12px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 260px 1fr;
+        gap: 20px;
+      }
+      aside,
+      .board {
+        background: #19212c;
+        border: 1px solid #2b3747;
+        border-radius: 12px;
+        padding: 16px;
+      }
+      label {
+        display: block;
+        color: #aeb9c9;
+        font-size: 0.9rem;
+        margin: 14px 0 6px;
+      }
+      input,
+      button {
+        width: 100%;
+        border: 1px solid #3b4a5e;
+        border-radius: 7px;
+        padding: 9px 10px;
+        background: #111821;
+        color: inherit;
+      }
+      button {
+        margin-top: 14px;
+        cursor: pointer;
+        background: #2878d0;
+        border-color: #4295ee;
+        font-weight: 600;
+      }
+      button.secondary {
+        background: #253243;
+        border-color: #415269;
+      }
+      #status {
+        min-height: 58px;
+        margin-top: 15px;
+        color: #aeb9c9;
+        font-size: 0.9rem;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        max-height: 70vh;
+        object-fit: contain;
+        background: #0c1118;
+        border-radius: 8px;
+        image-rendering: pixelated;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 14px;
+        color: #aeb9c9;
+        font-size: 0.82rem;
+      }
+      .key {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .swatch {
+        width: 13px;
+        height: 13px;
+        border-radius: 3px;
+      }
+      .note {
+        font-size: 12px;
+        line-height: 1.5;
+        border-top: 1px solid #2b3747;
+        padding-top: 13px;
+        margin-top: 16px;
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 16px;
+        }
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        header {
+          display: block;
+        }
+        .hosted {
+          display: block;
+          margin-top: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Mutation-workspace interface adapted for static hosting -->
+    <main>
+      <header>
+        <div>
+          <a href="../../p1.html">← Project 1</a>
+          <h1>A* Path Visualizer</h1>
+          <p>Click cells to choose a start and goal, then inspect the route.</p>
+        </div>
+        <span class="hosted">Runs entirely in your browser</span>
+      </header>
+      <section class="layout">
+        <aside>
+          <label for="mapFile">Map JSON</label
+          ><input
+            id="mapFile"
+            type="file"
+            accept=".json,application/json"
+          /><button id="loadSample" class="secondary">
+            Load challenge maze</button
+          ><button id="clear">Clear route</button>
+          <div id="status">Loading the challenge maze…</div>
+          <p class="note">
+            This interface comes from the Project 1 mutation workspace. The
+            hosted version runs the same four-connected occupancy-grid planning
+            behavior locally because GitHub Pages cannot start the C++ service
+            runtime.
+          </p>
+        </aside>
+        <div class="board">
+          <canvas
+            id="canvas"
+            width="700"
+            height="500"
+            aria-label="Interactive A-star occupancy grid"
+          ></canvas>
+          <div class="legend">
+            <span class="key"
+              ><i class="swatch" style="background: #f05b63"></i>Obstacle</span
+            ><span class="key"
+              ><i class="swatch" style="background: #34b6a2"></i>Explored</span
+            ><span class="key"
+              ><i class="swatch" style="background: #f5c451"></i>Path</span
+            ><span class="key"
+              ><i class="swatch" style="background: #4e9cff"></i>Start</span
+            ><span class="key"
+              ><i class="swatch" style="background: #c77dff"></i>Goal</span
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+    <!-- Browser-local map loading, rendering, and four-connected A* search -->
+    <script>
+      "use strict";
+      const canvas = document.querySelector("#canvas"),
+        ctx = canvas.getContext("2d"),
+        status = document.querySelector("#status");
+      let map,
+        start = null,
+        goal = null,
+        explored = [],
+        path = [];
+      const colors = {
+        free: "#dce5ef",
+        obstacle: "#f05b63",
+        grid: "#b4c1cf",
+        explored: "#34b6a2",
+        path: "#f5c451",
+        start: "#4e9cff",
+        goal: "#c77dff",
+      };
+      const sample = {
+        info: {
+          width: 12,
+          height: 8,
+          resolution: 1,
+          origin: { position: { x: 0, y: 0, z: 0 } },
+        },
+        data: [
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0,
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0,
+        ],
+      };
+      const maze = {
+        header: { frame_id: "map" },
+        info: {
+          resolution: 0.5,
+          width: 16,
+          height: 12,
+          origin: {
+            position: { x: -4.0, y: -3.0, z: 0.0 },
+            orientation: { x: 0.0, y: 0.0, z: 0.0, w: 1.0 },
+          },
+        },
+        data: [
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 100, 100, 0,
+          100, 100, 100, 100, 100, 100, 100, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0,
+          0, 0, 0, 0, 100, 0, 100, 100, 0, 0, 100, 0, 100, 100, 100, 100, 100,
+          0, 100, 0, 100, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 100, 0, 100, 0,
+          100, 100, 100, 100, 0, 0, 100, 100, 100, 100, 100, 0, 100, 0, 0, 0, 0,
+          0, 0, 100, 0, 0, 0, 0, 0, 0, 100, 0, 100, 100, 100, 100, 100, 100, 0,
+          100, 0, 0, 100, 100, 100, 0, 100, 0, 0, 0, 0, 0, 0, 100, 0, 100, 0, 0,
+          0, 0, 100, 0, 100, 100, 100, 100, 100, 100, 0, 100, 0, 100, 0, 0, 100,
+          0, 100, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 100, 0, 0, 100, 0, 100, 100,
+          100, 100, 100, 100, 0, 100, 100, 100, 100, 100, 0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ],
+      };
+      function readMap(value) {
+        if (!value?.info || !Array.isArray(value.data))
+          throw Error("Expected an OccupancyGrid-like JSON map.");
+        const { width, height } = value.info;
+        if (
+          !Number.isInteger(width) ||
+          !Number.isInteger(height) ||
+          value.data.length !== width * height
+        )
+          throw Error("Map dimensions do not match data.");
+        map = value;
+        start = goal = null;
+        explored = [];
+        path = [];
+        draw();
+        status.textContent = `${width} × ${height} map loaded. Click a free cell for the start.`;
+      }
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!map) return;
+        const w = map.info.width,
+          h = map.info.height,
+          size = Math.min(canvas.width / w, canvas.height / h),
+          ox = (canvas.width - w * size) / 2,
+          oy = (canvas.height - h * size) / 2;
+        ctx.fillStyle = colors.free;
+        ctx.fillRect(ox, oy, w * size, h * size);
+        const cell = (x, y, color) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(
+            ox + x * size + 1,
+            oy + (h - 1 - y) * size + 1,
+            Math.max(0, size - 2),
+            Math.max(0, size - 2),
+          );
+        };
+        map.data.forEach((v, i) => {
+          if (!(v >= 0 && v < 50))
+            cell(i % w, Math.floor(i / w), colors.obstacle);
+        });
+        explored.forEach((i) =>
+          cell(i % w, Math.floor(i / w), colors.explored),
+        );
+        path.forEach((i) => cell(i % w, Math.floor(i / w), colors.path));
+        if (start) cell(start.x, start.y, colors.start);
+        if (goal) cell(goal.x, goal.y, colors.goal);
+        ctx.strokeStyle = colors.grid;
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= w; x++) {
+          ctx.beginPath();
+          ctx.moveTo(ox + x * size, oy);
+          ctx.lineTo(ox + x * size, oy + h * size);
+          ctx.stroke();
+        }
+        for (let y = 0; y <= h; y++) {
+          ctx.beginPath();
+          ctx.moveTo(ox, oy + y * size);
+          ctx.lineTo(ox + w * size, oy + y * size);
+          ctx.stroke();
+        }
+      }
+      function free(x, y) {
+        return (
+          map &&
+          x >= 0 &&
+          y >= 0 &&
+          x < map.info.width &&
+          y < map.info.height &&
+          map.data[y * map.info.width + x] >= 0 &&
+          map.data[y * map.info.width + x] < 50
+        );
+      }
+      function plan() {
+        if (!start || !goal) return;
+        const w = map.info.width,
+          id = (p) => p.y * w + p.x,
+          key = id(start),
+          finish = id(goal),
+          open = [{ ...start, g: 0 }],
+          gScore = new Map([[key, 0]]),
+          prev = new Map([[key, null]]),
+          closed = new Set();
+        explored = [];
+        while (open.length) {
+          open.sort(
+            (a, b) =>
+              a.g +
+              Math.abs(a.x - goal.x) +
+              Math.abs(a.y - goal.y) -
+              (b.g + Math.abs(b.x - goal.x) + Math.abs(b.y - goal.y)),
+          );
+          const p = open.shift(),
+            pi = id(p);
+          if (closed.has(pi)) continue;
+          closed.add(pi);
+          explored.push(pi);
+          if (pi === finish) break;
+          for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
+            const n = { x: p.x + dx, y: p.y + dy },
+              ni = id(n),
+              next = p.g + 1;
+            if (free(n.x, n.y) && next < (gScore.get(ni) ?? Infinity)) {
+              gScore.set(ni, next);
+              prev.set(ni, pi);
+              open.push({ ...n, g: next });
+            }
+          }
+        }
+        path = [];
+        let at = finish;
+        if (!prev.has(at)) {
+          status.textContent = "No path exists between those cells.";
+          draw();
+          return;
+        }
+        while (at !== null) {
+          path.unshift(at);
+          at = prev.get(at);
+        }
+        status.textContent = `Optimal path: ${path.length - 1} moves; ${explored.length} cells expanded.`;
+        draw();
+      }
+      canvas.addEventListener("click", (e) => {
+        if (!map) return;
+        const r = canvas.getBoundingClientRect(),
+          w = map.info.width,
+          h = map.info.height,
+          size = Math.min(canvas.width / w, canvas.height / h),
+          ox = (canvas.width - w * size) / 2,
+          oy = (canvas.height - h * size) / 2,
+          x = Math.floor(
+            ((e.clientX - r.left) * (canvas.width / r.width) - ox) / size,
+          ),
+          y =
+            h -
+            1 -
+            Math.floor(
+              ((e.clientY - r.top) * (canvas.height / r.height) - oy) / size,
+            ),
+          p = { x, y };
+        if (!free(x, y)) return;
+        if (!start || goal) {
+          start = p;
+          goal = null;
+          path = [];
+          explored = [];
+          status.textContent =
+            "Start selected. Click another free cell for the goal.";
+        } else {
+          goal = p;
+          plan();
+        }
+        draw();
+      });
+      function loadMaze() {
+        readMap(maze);
+      }
+      document
+        .querySelector("#mapFile")
+        .addEventListener("change", async (e) => {
+          const f = e.target.files[0];
+          if (f)
+            try {
+              readMap(JSON.parse(await f.text()));
+            } catch (error) {
+              status.textContent = error.message;
+            }
+        });
+      document.querySelector("#loadSample").onclick = loadMaze;
+      document.querySelector("#clear").onclick = () => {
+        start = goal = null;
+        explored = [];
+        path = [];
+        status.textContent = "Route cleared. Click a free cell for the start.";
+        draw();
+      };
+      loadMaze();
+    </script>
+  </body>
+</html>
